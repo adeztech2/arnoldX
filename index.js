@@ -1,0 +1,82 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const pino = require('pino');
+
+const OWNER = process.env.OWNER_NUMBER || '254111783552';
+const PREFIX = process.env.PREFIX || '.';
+const AUTH = path.join(__dirname, 'session');
+
+const box = (lines) => `╭───『 ⚡ ADEZ NEXUS ⚡ 』\n${lines.map((l) => `│ ${l}`).join('\n')}\n╰───────────────\n_POWERED BY ADEZ TECH_`;
+
+function loadSession() {
+  if (fs.existsSync(path.join(AUTH, 'creds.json'))) return;
+  const [head, data] = (process.env.SESSION || '').trim().split(';;;');
+  if (head !== 'ADEZ' || !data) throw new Error('Set SESSION to the ADEZ;;;... text from your pair site');
+  const archive = JSON.parse(zlib.gunzipSync(Buffer.from(data, 'base64')).toString());
+  fs.mkdirSync(AUTH, { recursive: true });
+  fs.writeFileSync(path.join(AUTH, 'creds.json'), Buffer.from(archive.files['creds.json'], 'base64'));
+}
+
+let announced = false;
+
+async function start() {
+  const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason } = await import('@whiskeysockets/baileys');
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH);
+  const { version } = await fetchLatestBaileysVersion();
+  const sock = makeWASocket({ version, auth: state, logger: pino({ level: 'silent' }), markOnlineOnConnect: false });
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
+    if (connection === 'open') {
+      console.log('ADEZ NEXUS connected');
+      if (!announced) {
+        announced = true;
+        await sock.sendMessage(`${OWNER}@s.whatsapp.net`, { text: box(['Status: CONNECTED ✅', `Prefix: ${PREFIX}`]) }).catch(console.error);
+      }
+    } else if (connection === 'close') {
+      if (lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut) {
+        console.error('Logged out. Pair again and update SESSION.');
+      } else {
+        setTimeout(() => start().catch(console.error), 3000);
+      }
+    }
+  });
+
+  const commands = {
+    ping: (m) => [`Pong! ${Math.max(0, Date.now() - Number(m.messageTimestamp) * 1000)} ms`],
+    alive: () => ['ADEZ NEXUS is online ✅', `Uptime: ${Math.floor(process.uptime() / 60)} min`],
+    owner: () => ['Owner: Arnold Adez', `wa.me/${OWNER}`],
+    menu: () => Object.keys(commands).map((c) => PREFIX + c),
+  };
+
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const m of messages) {
+      const text = m.message?.conversation || m.message?.extendedTextMessage?.text || '';
+      if (!text.startsWith(PREFIX)) continue;
+      const name = text.slice(PREFIX.length).trim().split(/\s+/)[0].toLowerCase();
+      if (!Object.hasOwn(commands, name)) continue;
+      await sock.sendMessage(m.key.remoteJid, { text: box(commands[name](m)) }, { quoted: m }).catch(console.error);
+    }
+  });
+}
+
+const app = express();
+app.get('/', (_, res) => res.send('ADEZ NEXUS is running'));
+app.get('/health', (_, res) => res.json({ status: 'ok', uptime: Math.floor(process.uptime()) }));
+app.listen(process.env.PORT || 3000);
+
+// Keep alive: ping our own public URL every 10 minutes
+const URL_BASE = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+if (URL_BASE) {
+  setInterval(() => {
+    fetch(`${URL_BASE}/health`, { signal: AbortSignal.timeout(15000) })
+      .then((r) => console.log('Keep alive:', r.status))
+      .catch((e) => console.error('Keep alive failed:', e.message));
+  }, 10 * 60 * 1000);
+}
+
+loadSession();
+start().catch((e) => { console.error(e); process.exit(1); });
