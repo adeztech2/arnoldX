@@ -96,6 +96,7 @@ import PhoneNumber from 'awesome-phonenumber';
 import { imageToWebp, videoToWebp, writeExifImg, writeExifVid } from './lib/exif.js';
 import { isUrl, generateMessageTag, getBuffer, getSizeMedia, fetchJson, sleep } from './lib/botFunctions.js';
 import { restoreEnvSession } from './lib/envSession.js';
+import { usePlainText } from './lib/plainText.js';
 import { smsg } from './handlers/smsg.js';
 import { rememberPoll } from './lib/pollSecrets.js';
 import { getBannedUsers, banUser, mapLidToPhone, getPhoneFromLid } from './database/config.js';
@@ -625,6 +626,7 @@ async function startToxic() {
         keys: makeCacheableSignalKeyStore(state.keys, pino().child({ level: "silent", stream: 'store' }))
       }
     });
+    usePlainText(client);
 
     global._toxicCurrentClient = client;
     global.currentSock = client;
@@ -1441,6 +1443,16 @@ app.get('/', (req, res) => res.send('adezX is running'));
 app.use(express.static('public'));
 app.get("/health", (req, res) => res.json({ status: "ok", uptime: process.uptime() }));
 app.listen(port, () => console.log(`Server running on port ${port}`));
+
+// Keep alive: ping our own public URL every 10 minutes
+const KEEP_URL = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+if (KEEP_URL) {
+  setInterval(() => {
+    fetch(`${KEEP_URL}/health`, { signal: AbortSignal.timeout(15000) })
+      .then((r) => console.log('Keep alive:', r.status))
+      .catch((e) => console.log('Keep alive failed:', e.message));
+  }, 10 * 60 * 1000);
+}
 
 startBackupInterval();
 startToxic();
