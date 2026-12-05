@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const pino = require('pino');
+const plugins = require('./plugins');
 
 const OWNER = process.env.OWNER_NUMBER || '254111783552';
 const PREFIX = process.env.PREFIX || '.';
@@ -33,7 +34,8 @@ async function start() {
       console.log('ADEZ NEXUS connected');
       if (!announced) {
         announced = true;
-        await sock.sendMessage(`${OWNER}@s.whatsapp.net`, { text: box(['Status: CONNECTED ✅', `Prefix: ${PREFIX}`]) }).catch(console.error);
+        const self = `${sock.user.id.split(':')[0].split('@')[0]}@s.whatsapp.net`;
+        await sock.sendMessage(self, { text: box(['Status: CONNECTED ✅', `Prefix: ${PREFIX}`]) }).catch(console.error);
       }
     } else if (connection === 'close') {
       if (lastDisconnect?.error?.output?.statusCode === DisconnectReason.loggedOut) {
@@ -49,16 +51,35 @@ async function start() {
     alive: () => ['ADEZ NEXUS is online ✅', `Uptime: ${Math.floor(process.uptime() / 60)} min`],
     owner: () => ['Owner: Arnold Adez', `wa.me/${OWNER}`],
     menu: () => Object.keys(commands).map((c) => PREFIX + c),
+    ...plugins,
   };
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
     for (const m of messages) {
+      // Own commands can arrive as 'append'; only accept recent ones so history is not replayed
+      const recent = Date.now() / 1000 - Number(m.messageTimestamp) < 60;
+      if (type !== 'notify' && !(m.key.fromMe && recent)) continue;
+      // Unwrap disappearing messages
+      if (m.message?.ephemeralMessage) m.message = m.message.ephemeralMessage.message;
       const text = m.message?.conversation || m.message?.extendedTextMessage?.text || '';
       if (!text.startsWith(PREFIX)) continue;
-      const name = text.slice(PREFIX.length).trim().split(/\s+/)[0].toLowerCase();
+      const [first, ...args] = text.slice(PREFIX.length).trim().split(/\s+/);
+      const name = first.toLowerCase();
       if (!Object.hasOwn(commands, name)) continue;
-      await sock.sendMessage(m.key.remoteJid, { text: box(commands[name](m)) }, { quoted: m }).catch(console.error);
+      console.log('Command:', name);
+      const react = (emoji) => sock.sendMessage(m.key.remoteJid, { react: { text: emoji, key: m.key } }).catch(console.error);
+      let lines;
+      let emoji = '✅';
+      try {
+        const c = { sock, m, args, owner: OWNER };
+        lines = await (Object.hasOwn(plugins, name) ? commands[name](c) : commands[name](m));
+      } catch (e) {
+        console.error(name, e.message);
+        lines = [`❌ ${e.message}`];
+        emoji = '❌';
+      }
+      await react(emoji);
+      if (lines) await sock.sendMessage(m.key.remoteJid, { text: box(lines) }, { quoted: m }).catch(console.error);
     }
   });
 }
