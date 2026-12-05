@@ -3,7 +3,7 @@ import { sendInteractive } from '../../lib/sendInteractive.js';
 
 export default {
   name: 'dev',
-  aliases: ['developer', 'contact', 'owner', 'creator', 'devcontact'],
+  aliases: ['developer', 'contact', 'creator', 'devcontact'],
   description: 'Shows developer info with interactive contact card',
   run: async (context) => {
     const { client, m } = context;
