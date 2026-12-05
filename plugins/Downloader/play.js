@@ -2,6 +2,8 @@ import { sendInteractive } from '../../lib/sendInteractive.js';
 import { resolveYoutubeAudio, mediaBuffer } from '../../lib/downloaderChain.js';
 import { sendAudioSafe } from '../../lib/sendAudioSafe.js';
 
+let busy = false;
+
 export default {
   name: 'play',
   aliases: ['ply', 'playy', 'pl'],
@@ -18,6 +20,9 @@ export default {
         return sendInteractive(client, m, fmt('Give a song name OR a YouTube link.\n│ Example: .play harlem shake\n│ Example: .play https://youtu.be/xxxx'));
       }
 
+      if (busy) return sendInteractive(client, m, fmt('Another song is downloading. Try again shortly.'));
+      busy = true;
+      try {
       const media = await resolveYoutubeAudio(query);
       const buf = await mediaBuffer(media);
       const title = (media.title || query || 'audio').slice(0, 80);
@@ -31,6 +36,9 @@ export default {
       });
 
       await client.sendMessage(m.chat, { react: { text: '✅', key: m.reactKey } }).catch(() => {});
+      } finally {
+        busy = false;
+      }
     } catch (error) {
       console.error('play error:', error);
       await client.sendMessage(m.chat, { react: { text: '❌', key: m.reactKey } }).catch(() => {});

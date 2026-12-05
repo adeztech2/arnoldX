@@ -1,3 +1,5 @@
+import './lib/logBuffer.js';
+import { statusRoute } from './lib/statusRoute.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -117,7 +119,7 @@ process.env.FFMPEG_PATH = ffmpegInstaller.path;
 
 const app = express();
 const port = process.env.PORT || 10000;
-global.MESSAGE_CACHE_LIMIT = 50000;
+global.MESSAGE_CACHE_LIMIT = 2000;
 const store = makeStore();
 
 const sessionName = path.join(__dirname, 'Session');
@@ -1438,8 +1440,9 @@ function cleanupSessionFiles() {
     } catch (error) {}
 }
 
-app.get('/', (req, res) => res.send('adezX is running'));
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'status.html')));
 
+statusRoute(app);
 app.use(express.static('public'));
 app.get("/health", (req, res) => res.json({ status: "ok", uptime: process.uptime() }));
 app.listen(port, () => console.log(`Server running on port ${port}`));
