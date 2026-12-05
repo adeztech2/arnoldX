@@ -1,0 +1,10 @@
+node_modules/
+*.log
+.env
+config.env
+session.json
+creds.json
+whatsasena.json
+.DS_Store
+*.session
+.deploy_commit

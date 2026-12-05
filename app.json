@@ -1,0 +1,61 @@
+{
+  "name": "adezX",
+  "description": "\u26a1 A lightning-fast WhatsApp bot with multi-device support, built on Node.js & Baileys.",
+  "website": "https://github.com/adeztech2/Wendy#readme",
+  "repository": "https://github.com/adeztech2/Wendy.git",
+  "logo": "https://raw.githubusercontent.com/adeztech2/Wendy/main/Wendy.jpg",
+  "success_url": "/",
+  "keywords": [
+    "whatsapp-bot",
+    "baileys",
+    "nodejs",
+    "heroku",
+    "whatsapp bot",
+    "wa bot",
+    "wendyxmd"
+  ],
+  "scripts": {
+    "postdeploy": "echo 'adezX has been successfully deployed\u2705'"
+  },
+  "build": {
+    "languages": [
+      "nodejs"
+    ]
+  },
+  "env": {
+    "DEVICE": {
+      "description": "Device mode: android (default) or ios. Android uses interactive buttons; iOS uses text-only responses(for a reason). Accepted values: android, ios, default.",
+      "required": true,
+      "value": "default"
+    },
+    "HEROKU_APP_NAME": {
+      "description": "Optional \u2013 The Heroku app name you've used (needed for updating the bot).",
+      "required": false
+    },
+    "HEROKU_API_KEY": {
+      "description": "Optional \u2013 Your Heroku API key (only needed for updating the bot).",
+      "required": false
+    },
+    "SESSION": {
+      "description": "ADEZ;;;... from your pair site",
+      "required": true
+    }
+  },
+  "addons": [
+    {
+      "plan": "heroku-postgresql",
+      "as": "DATABASE"
+    }
+  ],
+  "buildpacks": [
+    {
+      "url": "heroku/nodejs"
+    },
+    {
+      "url": "https://github.com/clhuang/heroku-buildpack-webp-binaries.git"
+    },
+    {
+      "url": "https://github.com/heroku/heroku-buildpack-activestorage-preview"
+    }
+  ]
+}
